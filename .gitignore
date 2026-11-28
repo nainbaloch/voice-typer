@@ -1,0 +1,5 @@
+# venv aur caches push nahi hongi
+.venv/
+__pycache__/
+*.log
+.cache/

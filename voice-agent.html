@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ur" dir="auto">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎤 Voice Agent — Bolo, Likha Mil Jayega</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { background: linear-gradient(135deg, #0f0c29, #302b63, #24243e); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .card { background: rgba(255,255,255,0.07); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.15); border-radius: 24px; padding: 40px; max-width: 640px; width: 100%; color: #fff; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+  h1 { text-align: center; font-size: 28px; margin-bottom: 8px; }
+  .sub { text-align: center; color: #9fa8ff; font-size: 14px; margin-bottom: 28px; }
+  .mic-area { text-align: center; margin: 20px 0; }
+  #micBtn { width: 120px; height: 120px; border-radius: 50%; border: none; font-size: 48px; cursor: pointer; background: radial-gradient(circle, #4f46e5, #3730a3); color: #fff; transition: all 0.3s; box-shadow: 0 0 0 0 rgba(99,102,241,0.6); }
+  #micBtn:hover { transform: scale(1.06); }
+  #micBtn.rec { background: radial-gradient(circle, #dc2626, #991b1b); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(220,38,38,0.55); } 70% { box-shadow: 0 0 0 26px rgba(220,38,38,0); } 100% { box-shadow: 0 0 0 0 rgba(220,38,38,0); } }
+  #status { text-align: center; margin-top: 14px; font-size: 15px; color: #c7d2fe; min-height: 22px; }
+  select { background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.25); border-radius: 10px; padding: 8px 14px; font-size: 14px; display: block; margin: 0 auto 10px; cursor: pointer; }
+  select option { background: #1e1b4b; }
+  #output { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.15); border-radius: 14px; padding: 20px; min-height: 140px; font-size: 17px; line-height: 1.8; white-space: pre-wrap; margin-top: 10px; }
+  #output .temp { color: #86efac; }
+  .btns { display: flex; gap: 10px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  .btn { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.3); color: #fff; padding: 10px 22px; border-radius: 12px; cursor: pointer; font-size: 14px; transition: 0.2s; }
+  .btn:hover { background: rgba(255,255,255,0.26); }
+  .hint { margin-top: 20px; font-size: 12.5px; color: #94a3b8; text-align: center; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🎤 Voice Agent</h1>
+  <div class="sub">Bolo — likha hua text yahan milega (Urdu / English / Roman)</div>
+
+  <select id="lang">
+    <option value="ur-PK">🇵🇰 Urdu (اردو)</option>
+    <option value="en-US" selected>🇺🇸 English (US)</option>
+    <option value="en-GB">🇬🇧 English (UK)</option>
+    <option value="hi-IN">🇮🇳 Hindi (हिंदी)</option>
+    <option value="ar-SA">🇸🇦 Arabic (العربية)</option>
+  </select>
+
+  <div class="mic-area">
+    <button id="micBtn" title="Bolna shuru karo">🎤</button>
+    <div id="status">Button dabao aur bolna shuru karo</div>
+  </div>
+
+  <div id="output">Yahan aap ki baat likhi aayegi...</div>
+
+  <div class="btns">
+    <button class="btn" id="copyBtn">📋 Copy Text</button>
+    <button class="btn" id="clearBtn">🗑️ Clear</button>
+    <button class="btn" id="saveBtn">💾 Save as .txt</button>
+  </div>
+
+  <div class="hint">
+    💡 Chrome browser mein kholo • Pehli dafa mic permission poochega → <b>Allow</b> karo<br>
+    • Internet chahiye (Chrome ka speech engine) • Bolte raho, rukne pe bhi session chalta rehta hai
+  </div>
+</div>
+
+<script>
+const micBtn = document.getElementById('micBtn');
+const status = document.getElementById('status');
+const output = document.getElementById('output');
+const lang = document.getElementById('lang');
+
+let recognition = null;
+let listening = false;
+let finalText = '';
+
+if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+  status.innerHTML = '❌ Ye browser support nahi karta — <b>Chrome</b> ya <b>Edge</b> mein kholo';
+  micBtn.disabled = true;
+}
+
+function getRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const r = new SR();
+  r.continuous = true;
+  r.interimResults = true;
+  r.lang = lang.value;
+
+  r.onstart = () => { listening = true; micBtn.classList.add('rec'); micBtn.textContent = '⏹️'; status.textContent = '🔴 Sun raha hoon — bolo!'; };
+
+  r.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t + '\n';
+      else interim += t;
+    }
+    output.innerHTML = '<span class="temp">' + interim + '</span>' + escapeHtml(finalText);
+    output.scrollTop = output.scrollHeight;
+  };
+
+  r.onerror = (e) => {
+    if (e.error === 'not-allowed') status.textContent = '❌ Mic permission block hai — address bar ke 🔒 icon se Allow karo';
+    else if (e.error === 'no-speech') status.textContent = '😕 Awaz nahi aayi — dobara bolo';
+    else if (e.error === 'network') status.textContent = '🌐 Internet check karo (speech engine online chalta hai)';
+  };
+
+  r.onend = () => {
+    if (listening) { try { r.start(); } catch(_) {} } // auto-restart: continuous listening
+    else { micBtn.classList.remove('rec'); micBtn.textContent = '🎤'; status.textContent = 'Band — dobara button dabao'; }
+  };
+  return r;
+}
+
+function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+micBtn.onclick = () => {
+  if (listening) { listening = false; if (recognition) recognition.stop(); return; }
+  finalText = finalText ? finalText : '';
+  recognition = getRecognition();
+  try { recognition.start(); } catch(_) {}
+};
+
+lang.onchange = () => { if (listening) { listening = false; recognition.stop(); setTimeout(()=> micBtn.click(), 300); } };
+
+document.getElementById('copyBtn').onclick = () => {
+  navigator.clipboard.writeText(output.innerText).then(()=> status.textContent = '✅ Copy ho gaya!');
+};
+document.getElementById('clearBtn').onclick = () => { finalText=''; output.textContent='Yahan aap ki baat likhi aayegi...'; };
+document.getElementById('saveBtn').onclick = () => {
+  const blob = new Blob([output.innerText], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'voice-agent-' + new Date().toISOString().slice(0,16).replace(':','-') + '.txt';
+  a.click();
+};
+</script>
+</body>
+</html>
